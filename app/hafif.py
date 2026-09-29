@@ -32,8 +32,10 @@ HERMES_MD = PROJE_KOKU / ".hermes.md"
 TABAN_URL = {
     "zai": "https://api.z.ai/api/coding/paas/v4",
     "openai": "https://api.openai.com/v1",
+    "openrouter": "https://openrouter.ai/api/v1",
 }
-ANAHTAR_ADI = {"zai": "ZAI_API_KEY", "openai": "OPENAI_API_KEY"}
+ANAHTAR_ADI = {"zai": "ZAI_API_KEY", "openai": "OPENAI_API_KEY",
+               "openrouter": "OPENROUTER_API_KEY"}
 
 ZAMAN_ASIMI = float(os.environ.get("HAFIF_ZAMAN_ASIMI", "30"))
 
@@ -80,6 +82,77 @@ def _gecmiste_randevu_var(gecmis: list[dict]) -> bool:
     taşıyor. Bu kapı olmasaydı randevu konuşmasının ortası buraya düşerdi.
     """
     return any(_randevu_sinyali(g["mesaj"]) for g in gecmis)
+
+
+# Jev (TypeSafe System One) — dilden bağımsız randevu niyeti kapısı.
+# Sinyal listesi Türkçe; "Kan ik morgen een afspraak maken?" ya da "أريد حجز موعد"
+# onu atlar ve hafif yola düşer, kurtuluş yalnız modelin [RANDEVU] yazmasına
+# kalır. Jev yalnız EK kapıdır: mesajı tam ajana gönderebilir, hafif yola
+# çekemez — yanlış yönün bedeli asimetrik (modül docstring'i). Anahtar yoksa ya
+# da Jev ulaşılamazsa kapı kapalıdır, davranış eskisiyle aynıdır.
+JEV_URL = "https://api.typesafe.ai/v1/systemone"
+# OpenRouter yolu (JEV_API_KEY): aynı gövde, farklı uç ve model adı.
+JEV_OPENROUTER_URL = "https://openrouter.ai/api/alpha/decisions"
+JEV_ZAMAN_ASIMI = float(os.environ.get("JEV_ZAMAN_ASIMI", "4"))
+# Eşik düşük tutuldu: P(randevu) %30'u geçerse tam ajana. Bilgi sorusunu
+# ajana göndermek yalnız pahalı; tersi hastayı çevirir.
+JEV_RANDEVU_ESIK = float(os.environ.get("JEV_RANDEVU_ESIK", "0.3"))
+
+_JEV_NIYET = {
+    "type": "choice",
+    "instructions": {
+        "question": "What does the patient want with the latest message `mesaj`?",
+        "inspect": "mesaj",
+        "focus": "Use `onceki_mesajlar` only as context for short replies such as a time or a yes.",
+    },
+    "criteria": {
+        "randevu": {
+            "what": "Book, reschedule, cancel or confirm a visit; propose or accept a day or time; "
+                    "or report pain, swelling, a broken tooth or a lost filling",
+            "examples": ["Can I come tomorrow at 2?", "Kan ik volgende week een afspraak maken?",
+                         "أريد حجز موعد", "14:00 olur mu", "Dolgum düştü", "Ich muss absagen"],
+        },
+        "bilgi": {
+            "what": "Ask for information: prices, opening hours, address, doctors, services, "
+                    "how a treatment works",
+            "not_for": "Asking to be given a visit or a time slot",
+            "examples": ["How much is an implant?", "Wo ist die Klinik?", "Çalışma saatleriniz nedir?"],
+        },
+        "diger": {"what": "Greetings, thanks or anything else", "examples": ["Merhaba", "Thank you!"]},
+    },
+}
+
+
+def _jev_randevu_mu(gecmis: list[dict], mesaj: str) -> bool:
+    """Jev'e göre mesaj randevu işi mi? Emin değilse ya da Jev yoksa False."""
+    anahtar = os.environ.get("TYPESAFE_API_KEY") or os.environ.get("JEV_API_KEY")
+    if not anahtar:
+        return False
+    # Yol anahtarın kendisinden: OpenRouter anahtarı "sk-or-", TypeSafe anahtarı "jev_".
+    if anahtar.startswith("sk-or-"):
+        url, jev_model = os.environ.get("JEV_ENDPOINT", JEV_OPENROUTER_URL), "~typesafe/jev-latest"
+    else:
+        url, jev_model = JEV_URL, os.environ.get("TYPESAFE_DEFAULT_MODEL", "jev-latest")
+    state = {
+        "mesaj": mesaj,
+        "onceki_mesajlar": [
+            {"kim": "hasta" if g["yon"] == "gelen" else "klinik", "metin": g["mesaj"]}
+            for g in gecmis[-4:]
+        ],
+    }
+    try:
+        yanit = httpx.post(
+            url,
+            headers={"Authorization": f"Bearer {anahtar}"},
+            json={"model": jev_model, "state": state, "questions": {"niyet": _JEV_NIYET}},
+            timeout=JEV_ZAMAN_ASIMI,
+        )
+        yanit.raise_for_status()
+        olasilik = yanit.json()["answers"]["niyet"]["probabilities"]["randevu"]
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as e:
+        log.warning("Jev ulaşılamadı, sinyal listesiyle devam: %s", e)
+        return False
+    return olasilik >= JEV_RANDEVU_ESIK
 
 
 def kimlik_ve_bilgi(randevu_akisi: bool = True) -> str | None:
@@ -193,6 +266,9 @@ def cevap_dene(gecmis: list[dict], mesaj: str,
         return None
 
     if _randevu_sinyali(mesaj) or _gecmiste_randevu_var(gecmis):
+        return None
+
+    if _jev_randevu_mu(gecmis, mesaj):
         return None
 
     taban, anahtar, model = saglayici()

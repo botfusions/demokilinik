@@ -148,6 +148,9 @@ def _sahte_api(monkeypatch, cevap: str, yakala: dict | None = None,
     monkeypatch.setenv("ZAI_API_KEY", "sahte")
     monkeypatch.setenv("AJAN_MODEL", "sahte-model")
     monkeypatch.delenv("HAFIF_YOL", raising=False)
+    # Yerel .env'deki gerçek Jev anahtarı testlere sızmasın.
+    monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+    monkeypatch.delenv("JEV_API_KEY", raising=False)
 
     class SahteYanit:
         @staticmethod
@@ -217,3 +220,88 @@ def test_hafif_yolda_randevu_akisi_yok():
     # Kesilmemesi gerekenler: kimlik, sınırlar, konu kilidi ve klinik bilgileri
     for korunan in ("# Kimlik", "Teşhis koymazsın", "Konu kilidi", "# Klinik bilgileri"):
         assert korunan in kisa
+
+
+# ── Jev kapısı: dilden bağımsız randevu niyeti ───────────────────
+
+def _jev_ve_llm(monkeypatch, p_randevu: float | None, llm_cevap: str = "bilgi cevabı"):
+    """Jev URL'ine P(randevu) döner (None = Jev hata verir); diğer URL hafif LLM."""
+    _sahte_api(monkeypatch, llm_cevap)
+    llm_post = hafif.httpx.post
+    monkeypatch.setenv("TYPESAFE_API_KEY", "sahte-jev")
+    cagrilar = []
+
+    class JevYanit:
+        @staticmethod
+        def raise_for_status():
+            pass
+
+        @staticmethod
+        def json():
+            return {"answers": {"niyet": {"type": "choice", "probabilities": {
+                "randevu": p_randevu, "bilgi": 1 - p_randevu, "diger": 0.0}}}}
+
+    def post(url, **kw):
+        cagrilar.append(url)
+        if url == hafif.JEV_URL:
+            if p_randevu is None:
+                raise hafif.httpx.ConnectError("jev yok")
+            return JevYanit()
+        return llm_post(url, **kw)
+
+    monkeypatch.setattr(hafif.httpx, "post", post)
+    return cagrilar
+
+
+def test_jev_yabanci_dilde_randevuyu_tam_ajana_gonderir(monkeypatch):
+    """Sinyal listesi Felemenkçeyi tanımaz; Jev tanır ve hafif LLM hiç çağrılmaz."""
+    cagrilar = _jev_ve_llm(monkeypatch, 0.9)
+    assert hafif.cevap_dene([], "Kan ik morgen een afspraak maken?") is None
+    assert cagrilar == [hafif.JEV_URL]
+
+
+def test_jev_bilgi_derse_hafif_yol_calisir(monkeypatch):
+    cagrilar = _jev_ve_llm(monkeypatch, 0.05, "Adresimiz Libadiye Cd.")
+    sonuc = hafif.cevap_dene([], "Wo ist die Klinik?")
+    assert sonuc is not None and "Libadiye" in sonuc[0]
+    assert cagrilar[0] == hafif.JEV_URL and len(cagrilar) == 2
+
+
+def test_jev_hatasi_eski_davranisa_duser(monkeypatch):
+    _jev_ve_llm(monkeypatch, None, "Adresimiz Libadiye Cd.")
+    assert hafif.cevap_dene([], "Adresiniz nerede?") is not None
+
+
+def test_jev_anahtari_yoksa_jev_cagrilmaz(monkeypatch):
+    cagrilar = _jev_ve_llm(monkeypatch, 0.9)
+    monkeypatch.delenv("TYPESAFE_API_KEY")
+    assert hafif.cevap_dene([], "Adresiniz nerede?") is not None
+    assert hafif.JEV_URL not in cagrilar
+
+
+def test_turkce_sinyal_jevden_once_keser(monkeypatch):
+    """Türkçe sinyal yakalıyorsa Jev'e boşuna istek atılmaz."""
+    cagrilar = _jev_ve_llm(monkeypatch, 0.0)
+    assert hafif.cevap_dene([], "Randevu almak istiyorum") is None
+    assert cagrilar == []
+
+
+def test_jev_openrouter_yolu(monkeypatch):
+    """sk-or- anahtarı OpenRouter ucuna gider (jev_ anahtarı TypeSafe'e)."""
+    _sahte_api(monkeypatch, "x")
+    monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+    monkeypatch.delenv("JEV_ENDPOINT", raising=False)
+    monkeypatch.setenv("JEV_API_KEY", "sk-or-sahte")
+    yakalanan = {}
+
+    class Y:
+        raise_for_status = staticmethod(lambda: None)
+        json = staticmethod(lambda: {"answers": {"niyet": {"probabilities": {"randevu": 0.9}}}})
+
+    def post(url, **kw):
+        yakalanan.update(url=url, model=kw["json"]["model"])
+        return Y()
+
+    monkeypatch.setattr(hafif.httpx, "post", post)
+    assert hafif.cevap_dene([], "Kan ik morgen komen?") is None
+    assert yakalanan == {"url": hafif.JEV_OPENROUTER_URL, "model": "~typesafe/jev-latest"}
