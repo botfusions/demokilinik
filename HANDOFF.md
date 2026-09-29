@@ -1,9 +1,149 @@
 # Devir Notu
 
-**Son güncelleme:** 2026-08-20 · **Durum:** **canlıda çalışıyor** —
-`demoklinik.botfusions.com`, WhatsApp bağlı, Unipile IG canlı, takvim
-**Berk'in Composio'sunda** (berkresepta@gmail.com). 412 test yeşil (4 bilinen
-demo-drift hariç). Yeni müşteri kurulum adımları: `MUSTERI-KURULUM.md`.
+**Son güncelleme:** 2026-09-29 · **Durum:** **canlıda çalışıyor** —
+`demoklinik.botfusions.com`, WhatsApp bağlı (2026-09-16 koptu, onarıldı —
+aşağıda), Unipile IG **süresi bitti, kapatılıyor**, takvim **Berk'in
+Composio'sunda** (berkresepta@gmail.com). Yeni müşteri kurulum adımları:
+`MUSTERI-KURULUM.md`. **Satış:** Üsküdar kampanyası taslakta, **hiçbir şey
+gönderilmedi** (aşağıda). **Tanıtım videosu:** 9:16 HyperFrames sürümü
+**Instagram'da yayında (2026-09-29)**; onetake sürümleri iç demo (aşağıda).
+
+## 2026-09-29: Resepta tanıtım videosu (ürün kodu değişmedi)
+
+**Yayın sürümü (günün sonu):** `resepta-tanitim-9x16-hyperframes.mp4` —
+48,2 sn, 1080×1920, proje `hyperframes/film-9x16/` (kapak + film tek
+HyperFrames projesi, GSAP; onetake kodu **kullanılmadı** → lisans engeli
+yok). Müzik `assets/inspired.mp3`, tam parça + fade. Tüm yazılar y 285–1635
+bandında. **29.09'da Instagram'da yayınlandı**; post metninde CC BY atıf
+satırı var. İlk render `eski/resepta-tanitim-9x16-hyperframes-v1.mp4`
+(iris gri ovaldi, kapanış başlıkları kalkmıyordu — düzeltildi). 16:9 yayın
+sürümü yok; istenirse bu projeden türetilir. Aşağıdakiler onetake sürümünün
+notları.
+
+Kaynak site: `resepta.botfusions.com` (renk/metin/maskot oradan). Her şey
+`~/Desktop/resepta-tanitim/` altında (repo'ya girmedi):
+
+- `resepta-tanitim-16x9-kapakli.mp4` / `resepta-tanitim-9x16-kapakli.mp4` —
+  **teslim edilenler** (48,2 sn: 3,2 sn kapak + 45 sn film). Kapaksızlar:
+  `resepta-tanitim-45sn-taslak.mp4`, `resepta-tanitim-45sn-9x16-taslak.mp4`.
+- `kaynak/` — film: `comp.html` (16:9), `vertical.html` (9:16), `score.py`
+  (SFX), `mix.wav`, `look.json`, `robot.png` (sitedeki uçan maskot, altyazı/
+  çerçeve kırpılmış). `hyperframes/kapak-16x9`, `hyperframes/kapak-9x16` —
+  kapak projeleri (`npx hyperframes render . -o renders/kapak.mp4`).
+- `MUZIK-KAYNAK.txt` — "Inspired", Kevin MacLeod, **CC BY 4.0: paylaşımda
+  kaynak satırı zorunlu**.
+
+Kararlar:
+- Film **onetake** skill'iyle (github.com/feitangyuan/onetake) yapıldı, konsept
+  "Maskot taşır": robot hasta mesajını → bilgi kartına → cevaba → takvim
+  slotuna taşır, roket izi takvimin ilk çizgisi olur, sonra doktor telefonu +
+  bildirim, "Resepta." kilidi. Tek eleman (`#card`) kart→cevap→slot olur.
+- **onetake lisansı PolyForm Noncommercial** → kullanıcı "iç demo" seçti.
+  Reklam/yayın için ana gövde **HyperFrames ile yeniden yapılmalı** (kapak
+  zaten HyperFrames). → Yapıldı, yukarıda.
+- Kapak: lacivert zemin, robot girer, "Resepta." + mor nokta; nokta büyüyüp
+  kreme döner = filmin ilk karesi (kesmesiz geçiş).
+- onetake oracle: süreklilik 1.00, kadraj/ritim geçti; **ses bacağı FAIL**
+  (sessizlik %4,6 < %15) — sürekli müzik yüzünden, bilinçli kabul edildi.
+- onetake sürümünün 4K60 son render'ı yapılmadı (gerek kalmadı).
+
+Tuzaklar: onetake araçları scratchpad venv'inde koştu (scipy vb.); yeniden
+render için `pip install playwright numpy scipy Pillow fonttools brotli
+opencv-python-headless` + `render.py comp.html --sfx mix.wav` (dikey:
+`--width 1080 --height 1920`). `stills.py` dikey kareleri bozuk oranla
+basıyor — gerçek oranlı kare için Playwright ile `__seek` + screenshot.
+Dikeyde kamera whip'i robotla aynı eğride (cubicInOut) olmalı, yoksa robot
+kadrajdan çıkar.
+Instagram akışı 9:16'yı 4:5 kırpar (üst/alt ~285 px gider): dikeyde tüm yazı
+ve telefonlar y 285–1635 bandında tutuldu (A başlıkları aşağı, CAM_B zoom
+0.65, CAM_C y 1059). Önceki sürüm `eski/…-v1.mp4`.
+
+## 2026-09-28: Üsküdar satış kampanyası durumu (ürün kodu değişmedi)
+
+Bu bölüm yalnız satış/outreach. Kod ve canlı env 09-16'dan beri aynı.
+
+**Gönderim durumu: 0.** CRM'de `uskudar-dis` etiketli Contacted lead yok.
+25.09'da kanal olarak Composio üzerinden Gmail (cenk@botfusions.com) seçildi.
+Ancak Jarvis'te Composio bağlantısı **hiç kurulmadı**
+(`list_composio_connections` boş döndü). İlk engel bu: OAuth linkini yeniden
+üret, kullanıcı bağlasın. Jarvis'in kendi kanalı da çalışmıyor: Instantly 402
+veriyor, Resend yok.
+
+**Hazır taslaklar** (hepsi `~/Documents/Jarvis OS/` altında, onaysız gönderilmez):
+- `Üsküdar_Diş_Mail_Taslakları.md`: v7, emaili olan 10 klinik. Gün 0/3/7 ritmi.
+- `Üsküdar_Diş_Instagram_DM.md`: v1, elle gönderilecek, günde 5-7 DM. Gönderen
+  hesap @resepta.botfusions. Gönderildiğine dair kayıt yok.
+- `Üsküdar_Diş_Sitesiz_Taslaklar.md`: **yeni (26.09)**, sitesi olmayan ya da
+  sitesi ölü 8 klinik. 4 WhatsApp mesajı hazır wa.me linkiyle, 3 sabit hat için
+  telefon scripti, 1 mail (Adem Demir). #29 Triodental bekletiliyor: Instagram
+  hesabı Suadiye'deki TrioDent'e ait olabilir, önce doğrulanmalı.
+
+**26.09 web sitesi kontrolü** (`Üsküdar_Diş_Web_Kontrol.xlsx`):
+- 45 kliniğin 11'inde site linki eksikti. Site bulunup ana Excel'e işlendi.
+- Excel yedeği: `Üsküdar_Diş_Klinikleri.xlsx.bak-0926`.
+- #18'in kaymış satırı düzeltildi.
+- Gerçekten sitesi olmayan 6 klinik: #18 Altınel, #29 Triodental, #30 Asil,
+  #31 Estetik, #39 Adem Demir, #45 Kurt.
+- Sitesi ölü 2 klinik: #4 Oksijen (HTTP 500), #10 Fırat (alan adı başka siteye
+  gidiyor).
+- #31'in eski sitesi estetikdisklinigi.net 410 veriyor. #39'un eski sitesi
+  doctorademir.com için alan adı yok (NXDOMAIN).
+- CRM'de bu kliniklere `web-sitesi-yok` etiketi eklendi. Adem Demir'e mail
+  eklendi: Dt.ademir@gmail.com.
+- **Elle yapılacak:** CRM'deki `website` alanı `update_lead` ile değişmiyor.
+  #18, #30, #31 ve #39'da ölü ya da Maps linkleri duruyor. Panelden temizle.
+
+**Teklif kuralı (kullanıcı kararı, 26.09):** Sitesiz kliniklere "site +
+WhatsApp" teklif ediliyor. **Site ücretli**, ayrı teklif verilir. 30 gün
+ücretsiz deneme yalnız Resepta WhatsApp sistemi için geçerli. Mesajlarda fiyat
+yazılmaz.
+
+**Sıradaki adımlar:**
+1. Composio Gmail bağlantısını kur (cenk@botfusions.com).
+2. Kullanıcı onayıyla 10 maili gönder. Her gönderimden sonra
+   `log_lead_activity` kaydı gir ve aşamayı Contacted yap.
+3. Sitesiz listede sıra: Adem Demir (mail + WhatsApp), Oksijen, Fırat, Kurt
+   (WhatsApp), Estetik, Altınel, Asil (telefon). Oksijen ve Fırat'a Instagram
+   DM atıldıysa WhatsApp'ı en az 3 gün sonra gönder.
+
+**Açık kalan başka işler:**
+- Fuar kampanyasında 9 lead var. Takip tarihleri 13.07'de geçmiş, 77 gündür
+  açıklar. Kapatılacaklar mı, son bir takip mi gidecek, karar verilmedi.
+- Resepta sitesinde "doktora bildirim gider" metni hâlâ yanlış.
+  `DOKTORA_BILDIRIM=0` olduğu için düzeltilmeli.
+
+## 2026-09-16: WhatsApp koptu + onarıldı (kök neden: bayat openwa imajı)
+
+- **Belirti:** sağlık nöbetçisi "bağlantı koptu, oturum qr_ready" uyardsı;
+  gün içinde iki LOGOUT (05:51, 08:18 UTC). QR taranıyordu ama eşleşme yarıda
+  kalıyordu ("saat sorunlu" hatası telefondan görünüyordu — yanıltıcı).
+- **Kök neden:** openwa imajı 4 haftaydı güncellenmemişti; sabitlediği
+  üçüncü parti WhatsApp Web sürümü (`Pinning WhatsApp Web version ...`
+  logunda görünür) bayatlamıştı. Telefon/sunucu saati suçsuz (VPS NTP senkron).
+- **Onarım sırası (işe yarayan):**
+  1. `docker pull ghcr.io/rmyndharis/openwa:latest`
+  2. Konteyneri yeniden yarat (env kaynağı `/root/openwa.env`, volume
+     `demokilinik_openwa`, `--network coolify`, `-p 127.0.0.1:2785:2785`,
+     `--restart unless-stopped`).
+  3. Oturum DB'de `failed` damgalıysa AUTO_START dokunmaz — **elle başlat:
+     `POST /api/sessions/<UUID>/start`** (UUID ister, oturum adı "klinik" 400
+     verir). Session UUID: `eb584f90-f374-4218-a854-81c4375a3948`.
+  4. Kayıtlı kimliklerle **QR'sız** bağlandı (`Session ready: 905323314569`),
+     uçtan uca mesaj testi geçti (`POST /webhook/whatsapp 200`).
+- **DENEMEYİN:** `WWEBJS_WEB_VERSION=off` — birinci parti build'de wwebjs
+  enjeksiyonu kırılıyor ("event bridge never attached" ile session failed).
+  Denendi, geri alındı; env dosyası temiz.
+- **Dashboard erişimi:** openwa paneli VPS'te `127.0.0.1:2785`'e bağlı.
+  Lokal: `ssh -f -N -L 2785:127.0.0.1:2785 root@5.182.33.26` →
+  `http://localhost:2785`, API key `/root/openwa.env`'de (`API_MASTER_KEY`).
+  İş bitince `pkill -f "ssh -f -N -L 2785"`.
+- **Unipile süresi bitti** (hesap `401 missing_credentials` veriyor, log
+  saniyede bir spamliyor). Kullanıcı kararı: "şimdilik gerek yok".
+  Kapatma: Coolify env'e **`INSTAGRAM_NOBETCISI=0`** + Redeploy (kod
+  değişikliği yok; `UNIPILE_*` env'leri durur, geri açmak için değeri sil).
+  **Bu env girişi hâlâ yapılıyor — bekliyor.**
+- **Deploy durumu düzeltmesi:** canlı imaj `43e2983` — 26-08 PRD'ının tüm
+  commitleri CANLIDA (önceki not "deploy bekliyor" diyordu, geçerliliği yok).
 
 ## 2026-08-20: Unipile canlı doğrulandı (bir şüpheli kalsın) + IG cevap içeriği
 
