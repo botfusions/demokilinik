@@ -1,12 +1,34 @@
 # Devir Notu
 
-**Son güncelleme:** 2026-09-29 · **Durum:** **canlıda çalışıyor** —
+**Son güncelleme:** 2026-10-01 · **Durum:** **canlıda çalışıyor** —
 `demoklinik.botfusions.com`, WhatsApp bağlı (2026-09-16 koptu, onarıldı —
 aşağıda), Unipile IG **süresi bitti, kapatılıyor**, takvim **Berk'in
 Composio'sunda** (berkresepta@gmail.com). Yeni müşteri kurulum adımları:
 `MUSTERI-KURULUM.md`. **Satış:** Üsküdar kampanyası taslakta, **hiçbir şey
 gönderilmedi** (aşağıda). **Tanıtım videosu:** 9:16 HyperFrames sürümü
 **Instagram'da yayında (2026-09-29)**; onetake sürümleri iç demo (aşağıda).
+**LinkedIn:** 01.10'da ilk tanıtım yorumu gönderildi (aşağıda).
+**Yeni adres (2026-10-30):** tanıtım sitesi artık **`https://reseptaai.com/`**
+(başlık "Resepta — Kliniğinizin dijital resepsiyonisti"). Canlı demo/panel
+uygulaması aynı yerde: `demoklinik.botfusions.com` (taşınmadı, 200 dönüyor).
+Tanıtım materyalinde ve postlarda site olarak reseptaai.com yazılır.
+**Kapanış planı:** eski site `resepta.botfusions.com` kullanıcı kararıyla
+yaklaşık 2026-11-30'da kapatılacak (kullanıcı 30.10'da "1 ay sonra" dedi).
+Kapanmadan önce bu adrese giden link kalmasın: yayınlanmış Instagram postu ve
+bio, LinkedIn yorumları, e-posta imzaları. Kapanışta `reseptaai.com`'a
+yönlendirme (301) bırakmak linkleri korur.
+
+## 2026-10-01: LinkedIn tanıtım yorumu (ürün kodu değişmedi)
+
+- WhatsApp→randevu kaybını anlatan başkasının LinkedIn yazısına Resepta'yı
+  tanıtan yorum **gönderildi** (link yok, "demoyu gösterebilirim" ile biter).
+- Gönderilen metin, kullanılmayan yorumlar ve **henüz paylaşılmamış kendi post
+  taslağı**: repo kökünde `LINKEDIN-POST.md` (commit edilmedi).
+- Demo isteyen çıkarsa: `demoklinik.botfusions.com` salt-okunur giriş +
+  WhatsApp hattı; senaryo "Sırada ne var → Demo günü" maddesinde.
+- Sıradaki: yoruma gelen cevapları takip et; kendi postu paylaşmadan önce
+  Resepta sitesindeki "doktora bildirim gider" metnini düzelt
+  (`DOKTORA_BILDIRIM=0`).
 
 ## 2026-09-29: Resepta tanıtım videosu (ürün kodu değişmedi)
 
@@ -20,7 +42,8 @@ satırı var. İlk render `eski/resepta-tanitim-9x16-hyperframes-v1.mp4`
 sürümü yok; istenirse bu projeden türetilir. Aşağıdakiler onetake sürümünün
 notları.
 
-Kaynak site: `resepta.botfusions.com` (renk/metin/maskot oradan). Her şey
+Kaynak site: `reseptaai.com` (yeni adres; eski `resepta.botfusions.com` hâlâ
+200 veriyor ama artık kullanılmıyor; renk/metin/maskot oradan). Her şey
 `~/Desktop/resepta-tanitim/` altında (repo'ya girmedi):
 
 - `resepta-tanitim-16x9-kapakli.mp4` / `resepta-tanitim-9x16-kapakli.mp4` —
