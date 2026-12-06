@@ -212,6 +212,35 @@ def _maliyet(kullanim: dict) -> float | None:
     )
 
 
+def aylik_tavan_doldu(conn) -> bool:
+    """Bu ayın LLM harcaması `AYLIK_AI_TAVAN_USD`'ye ulaştı mı (idea: Pulso).
+
+    Harcama, `gorusmeler`'e yazılan token sayıları × `AJAN_1M_*` fiyatlarıyla
+    hesaplanır; hafif yol da tam ajan da token yazıyor. Tavan 0/boşsa ya da
+    fiyatlar tanımlı değilse kontrol kapalıdır (False).
+    """
+    try:
+        tavan = float(os.environ.get("AYLIK_AI_TAVAN_USD") or 0)
+    except ValueError:
+        tavan = 0
+    if tavan <= 0:
+        return False
+    try:
+        giris = float(os.environ["AJAN_1M_GIRIS_USD"])
+        cikis = float(os.environ["AJAN_1M_CIKIS_USD"])
+    except (KeyError, ValueError):
+        log.warning("AYLIK_AI_TAVAN_USD tanımlı ama AJAN_1M_* fiyatları yok — tavan kontrolü kapalı")
+        return False
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT COALESCE(SUM(giris_token), 0), COALESCE(SUM(cikis_token), 0) "
+            "FROM gorusmeler WHERE olusturma >= date_trunc('month', now())"
+        )
+        g, c = cur.fetchone()
+    return g / 1e6 * giris + c / 1e6 * cikis >= tavan
+
+
 def istek_govdesi(model: str | None, mesajlar: list[dict], **ekstra) -> dict:
     """`/chat/completions` istek gövdesi + opsiyonel effort (reasoning modelleri).
 

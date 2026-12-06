@@ -218,7 +218,7 @@ def cevapla(conn: psycopg.Connection, m: dict, gonder_fn) -> bool:
     (tur_calistir, aşağıda) ve Unipile webhook'u (app/main.py). True =
     cevap gönderildi; tekrar teslimat, ajan hatası ve gönderim hatası False.
     """
-    from app import ajan, kural
+    from app import ajan, hafif, kural
     from app.crm import gorusme_ekle, gorusme_gecmisi, kisi_upsert
 
     kid = kisi_upsert(conn, kisi_anahtari(m["igsid"]), m["ad"])
@@ -232,6 +232,9 @@ def cevapla(conn: psycopg.Connection, m: dict, gonder_fn) -> bool:
 
     if (yanit := kural.cevap_dene(conn, m["metin"])) is not None:
         kullanim = None
+    elif hafif.aylik_tavan_doldu(conn):
+        log.warning("Aylık AI tavanı dolu, Instagram cevabı atlandı (%s)", m["igsid"])
+        return False   # bu kanalda hazır metin yok (aşağıdaki hata yolu gibi)
     else:
         try:
             yanit, kullanim = ajan.cevap_uret(gecmis, m["metin"], kanal="instagram")

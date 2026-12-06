@@ -8,6 +8,7 @@ X-Ic-Anahtar (ajanın CRM'e yazması). Biri diğerini açmaz.
 import asyncio
 import logging
 import os
+import threading
 import time
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
@@ -1343,39 +1344,151 @@ def _devri_baslat(conn, kisi: dict, neden: str = devri.NEDEN_HASTA) -> None:
         log.warning("Personel bildirimi gönderilemedi: %s", e)
 
 
+# Hasta art arda yazınca ("merhaba" / "randevu istiyorum" / "yarın olur mu")
+# tek cevap gider: son mesajdan sonra bu kadar beklenir, arada yenisi gelirse
+# cevabı o mesajın işi verir (idea: Pulso debounce). 0 = beklemeden cevapla.
+def _bekleme_sn() -> float:
+    return float(os.environ.get("MESAJ_BEKLEME_SN", "8"))
+
+
+# Bir kişinin cevapları sırayla üretilir: ajan cevap yazarken gelen mesaj,
+# önceki partiyi ikinci kez cevaplamasın.
+# shortcut: tek süreç varsayımı (bkz. AYAR_ENV notu); birden çok worker'da
+# kilit DB'ye (pg_advisory_lock) taşınmalı. Sözlük kişi sayısı kadar büyür.
+_kisi_kilitleri: dict[int, threading.Lock] = {}
+_kilit_kilidi = threading.Lock()
+
+
+def _kisi_kilidi(kisi_id: int) -> threading.Lock:
+    with _kilit_kilidi:
+        return _kisi_kilitleri.setdefault(kisi_id, threading.Lock())
+
+
+# Kişi başına cevaplanmış son 'gelen' id'si (kilit altında okunur/yazılır).
+# Satır sırasına bakmak yetmez: ajan A'yı cevaplarken B gelirse A'nın cevabı
+# B'den SONRA yazılır ve "sondaki gelenler" boş çıkar.
+# shortcut: süreç belleğinde; restart sonrası ilk mesajda DB'den tahmin
+# edilir (_cevaplanmis_tahmin) — o anda havada olan cevap varsa şaşabilir.
+_cevaplanan: dict[int, int] = {}
+# Başka yoldan cevaplanmış 'gelen' id'leri (mesai dışı devir isteği): sonraki
+# partiye girip ikinci kez cevaplanmasın. shortcut: süreç ömrü boyunca büyür
+# (int başına birkaç bayt); dert olursa 2 dakikadan eskileri at.
+_atlanan: set[int] = set()
+
+
+def _cevaplandi_isaretle(kisi_id: int, gelen_id: int) -> None:
+    """İşaretçiyi yalnız ileri götürür; kilit dışından da çağrılabilir."""
+    with _kilit_kilidi:
+        _cevaplanan[kisi_id] = max(_cevaplanan.get(kisi_id, 0), gelen_id)
+
+
+def _cevaplanmis_tahmin(conn, kisi_id: int) -> int:
+    """Ardından bir 'giden' gelmiş son 'gelen' id'si (yoksa 0)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """SELECT coalesce(max(id), 0) FROM gorusmeler
+               WHERE kisi_id = %s AND yon = 'gelen' AND id < (
+                   SELECT coalesce(max(id), 0) FROM gorusmeler WHERE kisi_id = %s AND yon = 'giden')""",
+            (kisi_id, kisi_id),
+        )
+        return cur.fetchone()[0]
+
+
+def _cevapsiz_parti(gecmis: list[dict], cevaplanan: int,
+                    atla: set[int] | frozenset = frozenset()) -> tuple[list[dict], str]:
+    """Geçmişi (önceki konuşma, cevaplanacak mesajlar) diye ayırır.
+
+    Parti = `cevaplanan`'dan sonraki 'gelen' satırları, en yeni gelenden en
+    fazla 2 dakika önceye kadar. Daha eskiler (ör. devri sırasında cevapsız
+    kalanlar) bağlamda kalır.
+    `atla`: başka yoldan cevaplanmış satırlar (mesai dışı devir isteği).
+    """
+    gelenler = [g for g in gecmis if g["yon"] == "gelen"]
+    if not gelenler:
+        return gecmis, ""
+    en_yeni = gelenler[-1]["olusturma"]
+    parti = [g for g in gelenler
+             if g["id"] > cevaplanan and g["id"] not in atla
+             and en_yeni - g["olusturma"] <= timedelta(minutes=2)]
+    return [g for g in gecmis if g not in parti], "\n".join(g["mesaj"] for g in parti)
+
+
+def _son_gelen_id(conn, kisi_id: int) -> int | None:
+    with conn.cursor() as cur:
+        cur.execute("SELECT max(id) FROM gorusmeler WHERE kisi_id = %s AND yon = 'gelen'", (kisi_id,))
+        return cur.fetchone()[0]
+
+
+_tavan_uyarisi_ay: str | None = None
+
+
+def _tavan_uyarisi() -> None:
+    """Aylık AI tavanı dolunca vendor'a (Telegram) ayda bir uyarı."""
+    global _tavan_uyarisi_ay
+    ay = datetime.now().strftime("%Y-%m")
+    if _tavan_uyarisi_ay == ay:
+        return
+    _tavan_uyarisi_ay = ay
+    saglik.uyari_telegram_gonder(
+        "Aylık AI tavanı doldu (AYLIK_AI_TAVAN_USD). WhatsApp'ta model çağrılmıyor; "
+        "hastalara bekleme mesajı gidiyor. Tavanı yükselt ya da ay başını bekle."
+    )
+
+
 def _mesaji_isle(telefon: str, mesaj: str, wa_id: str | None, ad: str | None) -> None:
-    """Webhook'un arka plan işi. Kayıt → ajan → gönderim."""
+    """Webhook'un arka plan işi. Kayıt → bekle → ajan → gönderim."""
     conn = baglan()
+    kilit = None
     try:
         kid = kisi_upsert(conn, telefon, ad)
 
-        if gorusme_ekle(conn, kid, "gelen", mesaj, wa_message_id=wa_id) is None:
+        if (gelen_id := gorusme_ekle(conn, kid, "gelen", mesaj, wa_message_id=wa_id)) is None:
             log.info("Tekrar teslimat yoksayıldı: %s", wa_id)
             return
+        if kid not in _cevaplanan:      # restart sonrası ilk mesaj; cevap yazılmadan ÖNCE bak
+            _cevaplanan.setdefault(kid, _cevaplanmis_tahmin(conn, kid))
 
         # İnsan devri (PRD 16-08-2026): mesaj HER durumda kaydedilir; devri
         # açıkken ajan çağrılmaz, cevap yok — konuşmayı personel devralır.
         kisi = kisi_bul(conn, telefon)
         if kisi["insan_devri_at"]:
+            _cevaplandi_isaretle(kid, gelen_id)   # personel cevaplar; ajan sonra yeniden cevaplamasın
             return
         if kural.devir_istedi_mi(mesaj):
             if devri.mesai_ici(datetime.now()):
                 _devri_baslat(conn, kisi)
-            else:
-                # Mesai dışı: personel yok, devri AÇILMAZ (gece bildirimi de
-                # gitmez). Dönüş saati mesajı gider, ajan FAQ'ya devam eder;
-                # mesai içinde tekrar isterse devir normal açılır.
-                metin = devri.aktarim_mesaji(datetime.now())
-                gorusme_ekle(conn, kid, "giden", metin)
-                try:
-                    devri.gonder("whatsapp", telefon, metin)
-                except Exception as e:
-                    log.warning("Mesai dışı aktarım mesajı gitmedi (%s): %s", telefon, e)
-            return
+                _cevaplandi_isaretle(kid, gelen_id)
+                return
+            # Mesai dışı: personel yok, devri AÇILMAZ (gece bildirimi de
+            # gitmez). Dönüş saati mesajı gider, ajan FAQ'ya devam eder;
+            # mesai içinde tekrar isterse devir normal açılır. Bu mesaj
+            # cevaplandı sayılır ama iş sürer: hemen öncesinde yazılmış ve
+            # bu mesaj yüzünden susmuş bir mesaj varsa onu bu iş cevaplar.
+            metin = devri.aktarim_mesaji(datetime.now())
+            gorusme_ekle(conn, kid, "giden", metin)
+            try:
+                devri.gonder("whatsapp", telefon, metin)
+            except Exception as e:
+                log.warning("Mesai dışı aktarım mesajı gitmedi (%s): %s", telefon, e)
+            _atlanan.add(gelen_id)
 
-        # 'sistem' satırları gorusme_gecmisi'nde filtrelenir (İK-3); yeni mesajı
-        # prompt ayrıca eklediğinden son satır atılır
-        gecmis = gorusme_gecmisi(conn, kid, limit=10)[:-1]
+        conn.rollback()                 # beklerken açık işlem (idle in transaction) kalmasın
+        time.sleep(_bekleme_sn())
+        kilit = _kisi_kilidi(kid)
+        kilit.acquire()
+        if _son_gelen_id(conn, kid) != gelen_id:
+            return                      # daha yeni mesaj geldi, partiyi o cevaplar
+        if kisi_bul(conn, telefon)["insan_devri_at"]:
+            _cevaplandi_isaretle(kid, gelen_id)
+            return                      # beklerken personel devraldı
+
+        # 'sistem' satırları gorusme_gecmisi'nde filtrelenir (İK-3); cevapsız
+        # parti prompt'a yeni mesaj olarak ayrıca girdiğinden geçmişten ayrılır
+        gecmis, mesaj = _cevapsiz_parti(gorusme_gecmisi(conn, kid, limit=10),
+                                        _cevaplanan[kid], _atlanan)
+        _cevaplandi_isaretle(kid, gelen_id)
+        if not mesaj:
+            return                      # tek mesaj mesai dışı devir isteğiydi, cevabı gitti
 
         # Kural (LLM'siz) → hatırlatma kısayolu (LLM'siz) → hafif yol (araçsız
         # LLM) → tam ajan (araçlı LLM). Sıralama en ucuzdan en pahalıya:
@@ -1384,8 +1497,14 @@ def _mesaji_isle(telefon: str, mesaj: str, wa_id: str | None, ad: str | None) ->
         maliyet = None
         if (yanit := kural.cevap_dene(conn, mesaj)) is not None:
             kullanim = None
+        # Çok satırlı partide kısayol tek kelimeyle eşleşmez, tam ajana gider —
+        # bilinçli: "evet" + "saati değiştirebilir miyiz?" onaylanıp soru yutulmasın.
         elif (yanit := kural.hatirlatma_cevabi_dene(telefon, mesaj)) is not None:
             kullanim = None
+        elif hafif.aylik_tavan_doldu(conn):
+            log.warning("Aylık AI tavanı dolu, model çağrılmadı (%s)", telefon)
+            _tavan_uyarisi()
+            yanit, kullanim = HATA_MESAJI, None
         elif (dene := hafif.cevap_dene(gecmis, mesaj)) is not None:
             yanit, maliyet, kullanim = dene
         else:
@@ -1421,6 +1540,8 @@ def _mesaji_isle(telefon: str, mesaj: str, wa_id: str | None, ad: str | None) ->
     except Exception as e:
         log.exception("Mesaj işlenemedi (%s): %s", telefon, e)
     finally:
+        if kilit:
+            kilit.release()
         conn.close()
 
 

@@ -7,7 +7,7 @@ yapan taraf: **biz** = Botfusions (vendor), **klinik** = müşteri personeli.
 |---|------|-----|------------|-----------|
 | 1 | Klinik bilgi formu | klinik | Klinik adı, adres + harita konumu (lat/lon), çalışma saatleri, hizmet listesi (ad, süre, fiyat, garanti), doktor listesi (ad, uzmanlık, e-posta) | Formda boş alan kalmamış |
 | 2 | Yeni deploy | biz | Bu repodan Coolify'da yeni proje, yeni alt domain (örn. `klinikadi.botfusions.com`), boş Postgres | `/openapi.json` dönüyor |
-| 3 | Env'ler | biz | `PANEL_PAROLA` (yeni, klinik bilmesin), `OPENAI_API_KEY`, `COMPOSIO_API_KEY` (bizim hesap), `TELEGRAM_*` (teknik uyarı kanalımız), `TZ=Europe/Istanbul`, `DEMO_KAPALI=1` (demo izleyicisi kapansın) | Container ayakta, log temiz |
+| 3 | Env'ler | biz | `PANEL_PAROLA` (yeni, klinik bilmesin), `OPENAI_API_KEY`, `COMPOSIO_API_KEY` (bizim hesap), `TELEGRAM_*` (teknik uyarı kanalımız), `TZ=Europe/Istanbul`, `DEMO_KAPALI=1` (demo izleyicisi kapansın), `AJAN_1M_GIRIS_USD`/`AJAN_1M_CIKIS_USD` + `AYLIK_AI_TAVAN_USD` (aylık AI harcama tavanı; fiyatlar olmadan çalışmaz) | Container ayakta, log temiz |
 | 4 | Admin + personel | biz → klinik | `PANEL_PAROLA` ile ilk `admin` açılır; klinik personel kullanıcılarını biz açarız, parolaları ilk girişte klinik değiştirir | Herkes panelden giriş yapıyor |
 | 5 | Bilgi tabanı | klinik (panel `/bilgi`) | 1. adımdaki form panelden girilir: hizmet/fiyat/süre, çalışma saatleri, adres. Konum koordinatı env/ayar tarafında biz | Ajan "fiyat ne kadar"ı tabandan cevaplıyor |
 | 6 | Doktorlar | klinik (panel `/doktorlar`) | Doktorlar eklenir; **e-posta zorunlu** — randevu davetleri bu adrese gider | Kayıtlı doktorlar listesi dolu |

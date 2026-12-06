@@ -24,6 +24,8 @@ os.environ["IC_API_ANAHTARI"] = "test-ic-anahtar"
 os.environ["OPENWA_SESSION"] = "test"
 os.environ["SAGLIK_NOBETCISI"] = "0"   # testlerde arka plan nöbetçisi çalışmaz
 os.environ["DOKTORA_BILDIRIM"] = "1"   # klinik .env'de kapalı olsa da bildirim testleri açık varsayar
+os.environ["MESAJ_BEKLEME_SN"] = "0"     # testler ardışık mesaj beklemesini yapmaz
+os.environ.pop("AYLIK_AI_TAVAN_USD", None)   # gerçek .env tavanı testleri susturmasın
 
 # LLM anahtarları testte YOK. .env'deki gerçek anahtar burada kalırsa hafif yol
 # canlı sağlayıcıya HTTP atar: testler ağa çıkar, yavaşlar ve para harcar.
@@ -106,3 +108,14 @@ def kisi_id(conn):
     from app.crm import kisi_upsert
 
     return kisi_upsert(conn, "905321112233", "Test Hasta")
+
+
+@pytest.fixture(autouse=True)
+def _cevaplanan_sifirla():
+    """app.main'in süreç belleğindeki "cevaplanan son mesaj" kaydı testler arası
+    taşınmasın: test DB'si id'leri her testte baştan verir."""
+    import sys
+    if (main := sys.modules.get("app.main")) is not None:
+        main._cevaplanan.clear()
+        main._atlanan.clear()
+    yield
