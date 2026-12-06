@@ -1,3 +1,5 @@
+Status: active - set AJAN_1M_GIRIS_USD, AJAN_1M_CIKIS_USD, AYLIK_AI_TAVAN_USD in Coolify; then watch a real burst of WhatsApp messages get one reply
+
 # Devir Notu
 
 **Son güncelleme:** 2026-10-01 · **Durum:** **canlıda çalışıyor** —
@@ -17,6 +19,34 @@ yaklaşık 2026-11-30'da kapatılacak (kullanıcı 30.10'da "1 ay sonra" dedi).
 Kapanmadan önce bu adrese giden link kalmasın: yayınlanmış Instagram postu ve
 bio, LinkedIn yorumları, e-posta imzaları. Kapanışta `reseptaai.com`'a
 yönlendirme (301) bırakmak linkleri korur.
+
+## 2026-12-06: message batching + monthly AI cap (from Pulso review)
+
+- Source of ideas: github.com/matheusmongarde/pulse (MIT, Brazilian clinic
+  system, Node). Only the ideas were ported; no code copied.
+- **Live** (commit `69d59a3`, Coolify deploy finished 16:49 TRT; panel 200,
+  unsigned webhook 401). No end-to-end WhatsApp message test was run.
+- Batching: `_mesaji_isle` waits `MESAJ_BEKLEME_SN` (default 8 s); the newest
+  inbound job answers all unanswered inbound rows (2-min window) in one reply.
+  Per-contact lock + in-memory "last answered inbound id" (`_cevaplanan`,
+  seeded from DB on first message after restart) and `_atlanan` (off-hours
+  handoff requests already answered). Every reply is ~8 s later now, demos too.
+- Cap: `hafif.aylik_tavan_doldu` = this month's tokens x `AJAN_1M_*` prices
+  >= `AYLIK_AI_TAVAN_USD` -> no LLM, WhatsApp gets HATA_MESAJI, Instagram
+  silent, vendor Telegram alert once a month. **Inactive in production:**
+  none of the three env vars exist in Coolify (checked key names 2026-12-06).
+- Typing indicator: not built; upstream openwa has SIMULATE_TYPING on by
+  default since 2026-07 (live container env not checked).
+- Reviewed twice by a Fable agent; its findings fixed with tests in
+  `tests/test_parti.py`. Last fix (handoff pointer, shared skip set) not
+  re-reviewed. Known gaps: capped Instagram-only traffic sends no alert;
+  hafif-path tokens are lost when it falls through to the full agent.
+- Open decision for the user: when the cap is full, should a handoff open or
+  staff be notified? Today the patient only gets the wait message.
+- Pre-existing failing tests (not from this change): `test_panel.py`
+  redirect-to-/giris (goes to /demo) x4, `test_hizmet.py::test_fiyat_metni_kampanyali`.
+- Other Pulso ideas not done: AI-phrase cleanup filter, SSRF guard for
+  `egitim/__init__.py:155` site crawl.
 
 ## 2026-10-01: LinkedIn tanıtım yorumu (ürün kodu değişmedi)
 
