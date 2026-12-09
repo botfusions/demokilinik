@@ -20,6 +20,24 @@ Kapanmadan önce bu adrese giden link kalmasın: yayınlanmış Instagram postu 
 bio, LinkedIn yorumları, e-posta imzaları. Kapanışta `reseptaai.com`'a
 yönlendirme (301) bırakmak linkleri korur.
 
+## 2026-12-09: staff note reaches the agent + summary draft (live)
+
+- `1e3ceea`: the patient's `personel_notu` goes into the system prompt of the
+  hafif path, the full agent and Instagram as a hidden internal note
+  (`hafif.not_blogu`). Empty note = prompt unchanged.
+- `1d661eb`: "Özet taslağı" button on the patient page. One LLM call fills a
+  2-4 line summary into the note box; nothing is stored until staff press
+  "Notu kaydet". Skipped when the monthly AI cap is full.
+- Deployed by hand via Coolify MCP (finished 18:21 TRT). Pushing to main does
+  NOT auto-deploy this app.
+- Not verified: the `/hastalar/{id}/ozet` route test (needs the Docker DB),
+  a real WhatsApp message using a note, the button in the live panel.
+- Known gap: summary tokens are not written to `gorusmeler`, so the monthly
+  cap does not count them.
+- Open for the user: notes written before today are now visible to the
+  model; notes and (with the button) whole conversations go to the model
+  provider. KVKK disclosure text may need an update.
+
 ## 2026-12-06: message batching + monthly AI cap (from Pulso review)
 
 - Source of ideas: github.com/matheusmongarde/pulse (MIT, Brazilian clinic
