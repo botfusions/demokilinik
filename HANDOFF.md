@@ -1,4 +1,4 @@
-Status: active - set AJAN_1M_GIRIS_USD, AJAN_1M_CIKIS_USD, AYLIK_AI_TAVAN_USD in Coolify; then watch a real burst of WhatsApp messages get one reply
+Status: active - send KVKK-AYDINLATMA-TASLAK.md to a lawyer (consent flow + OpenAI transfer basis); set AJAN_1M_GIRIS_USD, AJAN_1M_CIKIS_USD, AYLIK_AI_TAVAN_USD in Coolify
 
 # Devir Notu
 
@@ -34,9 +34,33 @@ yönlendirme (301) bırakmak linkleri korur.
   a real WhatsApp message using a note, the button in the live panel.
 - Known gap: summary tokens are not written to `gorusmeler`, so the monthly
   cap does not count them.
-- Open for the user: notes written before today are now visible to the
-  model; notes and (with the button) whole conversations go to the model
-  provider. KVKK disclosure text may need an update.
+- Notes written before today are now visible to the model; notes and (with
+  the button) whole conversations go to the model provider. Covered by the
+  KVKK draft below.
+
+### KVKK disclosure draft (not published, not committed)
+
+- `KVKK-AYDINLATMA-TASLAK.md`: blank template (placeholders), written by the
+  `musavir` agent, reviewed by `metin-bakis` (5 errors found; 4 fixed against
+  code, the "provider not proven" one answered with the env check below).
+- `KVKK-AYDINLATMA-DEMO.md`: same text filled for Demo Klinik. Name and
+  address are real repo data (`SOUL.md`, `.hermes.md`); MERSIS, KEP, e-mail,
+  phone and retention periods are marked "(örnek)" and are fake.
+- Live env keys checked 2026-12-09 (names only): only `OPENAI_API_KEY` is set,
+  no ZAI/OpenRouter key or `AJAN_TABAN_URL`, so the live provider is OpenAI.
+  No `TYPESAFE_API_KEY`/`JEV_API_KEY`, so Jev is off live and left out of the
+  text. `INSTAGRAM_SAGLAYICI` and `UNIPILE_*` are set; whether Instagram is
+  really active was not checked. `AJAN_1M_*` and `AYLIK_AI_TAVAN_USD` are
+  still not set.
+- Findings for the lawyer / user (13 open questions at the end of the draft):
+  no consent or disclosure flow exists in the product; patient text goes to
+  OpenAI (USA) with no documented KVKK m.9 safeguard; the calendar event holds
+  service type + name + phone (README line 281 says only calendar data goes
+  to Composio, which understates it); deleting a patient leaves the name in
+  the panel action log (`app/main.py:909`) and does not touch backups, past
+  calendar events or OpenAI.
+- Still unknown: server country, whether the backup cron runs live, media
+  (voice/photo) handling.
 
 ## 2026-12-06: message batching + monthly AI cap (from Pulso review)
 
