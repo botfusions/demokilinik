@@ -868,6 +868,10 @@ def _kisi_ya_404(conn, kisi_id: int) -> dict:
 
 @app.get("/hastalar/{kisi_id}", response_class=HTMLResponse, dependencies=[Depends(personel)])
 def hasta_detay(request: Request, kisi_id: int, conn=Depends(db)):
+    return _hasta_sayfasi(request, kisi_id, conn)
+
+
+def _hasta_sayfasi(request: Request, kisi_id: int, conn, **ek):
     kisi = _kisi_ya_404(conn, kisi_id)
 
     return sablonlar.TemplateResponse(request, "hasta.html", {
@@ -876,7 +880,17 @@ def hasta_detay(request: Request, kisi_id: int, conn=Depends(db)):
         "kisi": kisi,
         "gorusmeler": gorusme_gecmisi(conn, kisi_id, limit=200, sistem_dahil=True),
         "saglik": saglik.saglik_ozeti(conn),
+        **ek,
     })
+
+
+@app.post("/hastalar/{kisi_id}/ozet", response_class=HTMLResponse, dependencies=[Depends(personel)])
+def hasta_ozet_taslagi(request: Request, kisi_id: int, conn=Depends(db)):
+    """Özet taslağını not kutusuna doldurur; kaydetmek personelin "Notu kaydet"idir."""
+    _kisi_ya_404(conn, kisi_id)
+    taslak = None if hafif.aylik_tavan_doldu(conn) else hafif.ozet_taslagi(
+        gorusme_gecmisi(conn, kisi_id, limit=200))
+    return _hasta_sayfasi(request, kisi_id, conn, taslak=taslak, ozet_istendi=True)
 
 
 @app.post("/hastalar/{kisi_id}/not", dependencies=[Depends(personel)])

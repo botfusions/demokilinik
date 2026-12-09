@@ -12,8 +12,10 @@
   </p>
   <form method="post" action="/hastalar/{{ kisi.id }}/not">
     <label for="n">Personel notu (hasta görmez)</label>
-    <textarea id="n" name="personel_notu">{{ kisi.personel_notu or '' }}</textarea>
-    <div style="margin-top:12px"><button>Notu kaydet</button></div>
+    <textarea id="n" name="personel_notu">{{ kisi.personel_notu or '' }}{% if taslak %}{{ '\n\n' if kisi.personel_notu }}{{ taslak }}{% endif %}</textarea>
+    {% if ozet_istendi and not taslak %}<p class="bos">Özet üretilemedi.</p>{% endif %}
+    <div style="margin-top:12px"><button>Notu kaydet</button>
+      <button class="sade" formaction="/hastalar/{{ kisi.id }}/ozet">Özet taslağı</button></div>
   </form>
 </div>
 

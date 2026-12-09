@@ -315,3 +315,24 @@ def test_personel_notu_hafif_yola_da_girer(monkeypatch):
 
     hafif.cevap_dene([], "Adresiniz nerede?", personel_notu=None)
     assert "Personel notu" not in yakalanan["json"]["messages"][0]["content"]
+
+
+# ── Özet taslağı (personel onayına gider, kaydetmez) ─────────────
+
+def test_ozet_taslagi_sistem_satirlarini_atlar_ve_metni_doner(monkeypatch):
+    yakala = {}
+    _sahte_api(monkeypatch, "Hasta dolgu fiyatı sordu.", yakala)
+    g = [{"yon": "gelen", "mesaj": "dolgu ne kadar"},
+         {"yon": "sistem", "mesaj": "DEVIR KAYDI"},
+         {"yon": "giden", "mesaj": "1500 TL"}]
+    assert hafif.ozet_taslagi(g) == "Hasta dolgu fiyatı sordu."
+    icerik = yakala["json"]["messages"][1]["content"]
+    assert "Hasta: dolgu ne kadar" in icerik and "Klinik: 1500 TL" in icerik
+    assert "DEVIR KAYDI" not in icerik
+
+
+def test_ozet_taslagi_hata_ya_da_bos_gecmiste_none(monkeypatch):
+    _sahte_api(monkeypatch, "x")
+    assert hafif.ozet_taslagi([]) is None
+    monkeypatch.setattr(hafif.httpx, "post", _patlat)
+    assert hafif.ozet_taslagi(gecmis("merhaba")) is None
