@@ -1478,7 +1478,8 @@ def _mesaji_isle(telefon: str, mesaj: str, wa_id: str | None, ad: str | None) ->
         kilit.acquire()
         if _son_gelen_id(conn, kid) != gelen_id:
             return                      # daha yeni mesaj geldi, partiyi o cevaplar
-        if kisi_bul(conn, telefon)["insan_devri_at"]:
+        kisi = kisi_bul(conn, telefon)  # bekleme sonrası taze: devir + personel notu
+        if kisi["insan_devri_at"]:
             _cevaplandi_isaretle(kid, gelen_id)
             return                      # beklerken personel devraldı
 
@@ -1505,11 +1506,13 @@ def _mesaji_isle(telefon: str, mesaj: str, wa_id: str | None, ad: str | None) ->
             log.warning("Aylık AI tavanı dolu, model çağrılmadı (%s)", telefon)
             _tavan_uyarisi()
             yanit, kullanim = HATA_MESAJI, None
-        elif (dene := hafif.cevap_dene(gecmis, mesaj)) is not None:
+        elif (dene := hafif.cevap_dene(
+                gecmis, mesaj, personel_notu=kisi["personel_notu"])) is not None:
             yanit, maliyet, kullanim = dene
         else:
             try:
-                yanit, kullanim = ajan.cevap_uret(gecmis, mesaj, telefon=telefon, ad=ad)
+                yanit, kullanim = ajan.cevap_uret(gecmis, mesaj, telefon=telefon, ad=ad,
+                                                  personel_notu=kisi["personel_notu"])
             except ajan.CevapUretilemedi as e:
                 log.error("Ajan cevap üretemedi (%s): %s", telefon, e)
                 yanit, kullanim = HATA_MESAJI, None

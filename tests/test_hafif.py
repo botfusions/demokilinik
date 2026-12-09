@@ -305,3 +305,13 @@ def test_jev_openrouter_yolu(monkeypatch):
     monkeypatch.setattr(hafif.httpx, "post", post)
     assert hafif.cevap_dene([], "Kan ik morgen komen?") is None
     assert yakalanan == {"url": hafif.JEV_OPENROUTER_URL, "model": "~typesafe/jev-latest"}
+
+
+def test_personel_notu_hafif_yola_da_girer(monkeypatch):
+    yakalanan = {}
+    _sahte_api(monkeypatch, "cevap", yakala=yakalanan)
+    hafif.cevap_dene([], "Adresiniz nerede?", personel_notu="Salı günlerini tercih eder")
+    assert "Salı günlerini tercih eder" in yakalanan["json"]["messages"][0]["content"]
+
+    hafif.cevap_dene([], "Adresiniz nerede?", personel_notu=None)
+    assert "Personel notu" not in yakalanan["json"]["messages"][0]["content"]

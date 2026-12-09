@@ -162,3 +162,19 @@ def test_telefon_verilmezse_prompt_bolumu_eklenmez(monkeypatch):
     ajan.cevap_uret([], "Merhaba")
 
     assert "# Bu hasta" not in yakalanan[0]["messages"][0]["content"]
+
+
+def test_personel_notu_gizli_blok_olarak_girer(monkeypatch):
+    """Personel notu ajana iç bilgi olarak gider; boş not promptu değiştirmez."""
+    _ortam(monkeypatch)
+    yakalanan = []
+    monkeypatch.setattr(ajan.httpx, "post", _sahte_post(
+        [{"role": "assistant", "content": "Tabii.", "tool_calls": None}] * 3, yakalanan))
+
+    ajan.cevap_uret([], "Merhaba", kanal="instagram", personel_notu="Dişçi korkusu var")
+    ajan.cevap_uret([], "Merhaba")
+    ajan.cevap_uret([], "Merhaba", personel_notu="  ")
+
+    notlu, bos, bosluklu = (y["messages"][0]["content"] for y in yakalanan)
+    assert "Dişçi korkusu var" in notlu and "hastaya aktarma" in notlu
+    assert bos == bosluklu and "Personel notu" not in bos

@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.crm import gorusme_ekle, gorusme_gecmisi, kisi_bul, kisi_upsert
+from app.crm import gorusme_ekle, gorusme_gecmisi, kisi_bul, kisi_upsert, personel_notu_yaz
 
 TEL = "905321112233"
 
@@ -13,7 +13,7 @@ def ortam(conn, monkeypatch):
 
     gonderilen, sorulan = [], []
     monkeypatch.setattr(main.openwa, "mesaj_gonder", lambda tel, m: gonderilen.append(m) or "wa1")
-    monkeypatch.setattr(main.hafif, "cevap_dene", lambda g, m: None)
+    monkeypatch.setattr(main.hafif, "cevap_dene", lambda g, m, **kw: None)
     monkeypatch.setattr(main.kural, "cevap_dene", lambda c, m: None)
     monkeypatch.setattr(main.kural, "hatirlatma_cevabi_dene", lambda t, m: None)
 
@@ -169,3 +169,15 @@ def test_mesai_disi_devir_istegi_sonraki_partide_tekrar_cevaplanmaz(ortam, conn,
     _, mesaj = main._cevapsiz_parti(gecmis, main._cevaplanan[kid], main._atlanan)
 
     assert mesaj == "fiyat ne"
+
+
+def test_personel_notu_ajana_iletilir(ortam, conn, monkeypatch):
+    main, gonderilen, _ = ortam
+    kid = kisi_upsert(conn, TEL, None)
+    personel_notu_yaz(conn, kid, "Dişçi korkusu var")
+    gorulen = {}
+    monkeypatch.setattr(main.ajan, "cevap_uret",
+                        lambda g, m, **kw: gorulen.update(kw) or ("Tamam.", None))
+    main._mesaji_isle(TEL, "merhaba", "w1", None)
+
+    assert gorulen["personel_notu"] == "Dişçi korkusu var"

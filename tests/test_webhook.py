@@ -166,7 +166,7 @@ def test_hafif_yol_uretimde_bagli(istemci, conn, monkeypatch):
 
     monkeypatch.setattr(
         hafif, "cevap_dene",
-        lambda gecmis, mesaj: ("Hafta içi 09:00-18:00 açığız.", 0.0001,
+        lambda gecmis, mesaj, **kw: ("Hafta içi 09:00-18:00 açığız.", 0.0001,
                                {"prompt_tokens": 900, "completion_tokens": 30}),
     )
     monkeypatch.setattr(ajan, "cevap_uret", _patlat_ajan)

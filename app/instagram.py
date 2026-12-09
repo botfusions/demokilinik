@@ -219,7 +219,7 @@ def cevapla(conn: psycopg.Connection, m: dict, gonder_fn) -> bool:
     cevap gönderildi; tekrar teslimat, ajan hatası ve gönderim hatası False.
     """
     from app import ajan, hafif, kural
-    from app.crm import gorusme_ekle, gorusme_gecmisi, kisi_upsert
+    from app.crm import gorusme_ekle, gorusme_gecmisi, kisi_bul, kisi_upsert
 
     kid = kisi_upsert(conn, kisi_anahtari(m["igsid"]), m["ad"])
 
@@ -237,7 +237,9 @@ def cevapla(conn: psycopg.Connection, m: dict, gonder_fn) -> bool:
         return False   # bu kanalda hazır metin yok (aşağıdaki hata yolu gibi)
     else:
         try:
-            yanit, kullanim = ajan.cevap_uret(gecmis, m["metin"], kanal="instagram")
+            yanit, kullanim = ajan.cevap_uret(
+                gecmis, m["metin"], kanal="instagram",
+                personel_notu=kisi_bul(conn, kisi_anahtari(m["igsid"]))["personel_notu"])
         except ajan.CevapUretilemedi as e:
             log.error("Ajan cevap üretemedi (%s): %s", m["igsid"], e)
             return False   # WhatsApp'taki gibi hazır metin göndermiyoruz: bu kanalda

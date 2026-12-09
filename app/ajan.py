@@ -112,7 +112,8 @@ def klinik_konumu() -> tuple[float, float] | None:
 
 def cevap_uret(gecmis: list[dict], mesaj: str,
                kanal: str = "whatsapp", telefon: str | None = None,
-               ad: str | None = None) -> tuple[str, dict]:
+               ad: str | None = None,
+               personel_notu: str | None = None) -> tuple[str, dict]:
     """(yanıt, {"prompt_tokens":.., "completion_tokens":..}) döner. Başarısızlıkta CevapUretilemedi.
 
     Bilgi soruları ve tek kelimelik hatırlatma cevapları buraya hiç uğramaz —
@@ -133,6 +134,7 @@ def cevap_uret(gecmis: list[dict], mesaj: str,
             "adını ve soyadını SOR — WhatsApp adı takma ad olabilir, kayda "
             "hastanın söylediği tam ad geçer (`ad` alanına onu yaz)."
         )
+    sistem += hafif.not_blogu(personel_notu)
     taban, anahtar = _saglayici_ayarlari()
 
     messages = [{"role": "system", "content": sistem}]

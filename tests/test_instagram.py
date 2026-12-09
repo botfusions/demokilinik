@@ -74,7 +74,7 @@ def sahte_ajan(monkeypatch):
     """LLM çağrısı yok: sabit cevap döner, çağrıları kaydeder."""
     cagrilar = []
 
-    def cevap_uret(gecmis, mesaj, kanal="whatsapp"):
+    def cevap_uret(gecmis, mesaj, kanal="whatsapp", **kw):
         cagrilar.append({"gecmis": gecmis, "mesaj": mesaj, "kanal": kanal})
         return "Merhaba, implant fiyatımız 15.000 TL'dir.", {"prompt_tokens": 100, "completion_tokens": 50}
 
